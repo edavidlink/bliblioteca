@@ -1,0 +1,339 @@
+/* Bliblioteca — app del lector (vanilla JS + epub.js) */
+"use strict";
+
+const API = "https://libros-api.169.58.88.103.nip.io";
+const $ = (id) => document.getElementById(id);
+
+const estado = {
+  book: null, rendition: null, libroId: null, ubicacion: null,
+  tema: localStorage.getItem("blib.tema") || "noche",
+  brillo: Number(localStorage.getItem("blib.brillo") || 100),
+  fuente: Number(localStorage.getItem("blib.fuente") || 100),
+  linea: Number(localStorage.getItem("blib.linea") || 165),
+  anim: localStorage.getItem("blib.anim") || "deslizamiento",
+};
+
+/* ---------------- utilidades ---------------- */
+function ver(nombre) {
+  for (const v of ["login", "biblioteca", "lector"]) {
+    $("vista-" + v).classList.toggle("oculto", v !== nombre);
+  }
+  $("barra-superior").classList.toggle("oculto", nombre !== "lector");
+}
+
+let avisoTimer = null;
+function aviso(texto) {
+  const el = $("aviso");
+  el.textContent = texto;
+  el.classList.remove("oculto");
+  clearTimeout(avisoTimer);
+  avisoTimer = setTimeout(() => el.classList.add("oculto"), 2200);
+}
+
+async function api(ruta, opciones = {}) {
+  const resp = await fetch(API + ruta, {
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    ...opciones,
+  });
+  if (!resp.ok) {
+    const err = new Error("HTTP " + resp.status);
+    err.status = resp.status;
+    throw err;
+  }
+  return resp.json();
+}
+
+/* ---------------- login ---------------- */
+$("form-login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("error-login").textContent = "";
+  try {
+    await api("/api/login", {
+      method: "POST",
+      body: JSON.stringify({
+        usuario: $("inp-usuario").value.trim(),
+        clave: $("inp-clave").value,
+      }),
+    });
+    $("inp-clave").value = "";
+    await cargarBiblioteca();
+    ver("biblioteca");
+  } catch (err) {
+    $("error-login").textContent =
+      err.status === 429 ? "Demasiados intentos. Espera unos minutos." :
+      err.status === 401 ? "Usuario o contraseña incorrectos." :
+      "No se pudo conectar con el servidor.";
+  }
+});
+
+$("btn-salir").addEventListener("click", async () => {
+  try { await api("/api/logout", { method: "POST" }); } catch (e) {}
+  location.reload();
+});
+
+/* ---------------- biblioteca ---------------- */
+async function cargarBiblioteca() {
+  const cont = $("estanteria");
+  cont.innerHTML = "";
+  $("cargando").classList.remove("oculto");
+  try {
+    const datos = await api("/api/libros");
+    $("cargando").classList.add("oculto");
+    for (const libro of datos.libros) {
+      const ficha = document.createElement("div");
+      ficha.className = "ficha";
+      const pct = await api(`/api/libros/${libro.id}/progreso`).then(p => p.porcentaje || 0).catch(() => 0);
+      ficha.innerHTML = `
+        <img src="${API}${libro.portada}" alt="Portada" loading="lazy">
+        <div class="datos">
+          <div class="titulo">${libro.titulo}</div>
+          <div class="autor">${libro.autor || ""}</div>
+          <div class="barra-mini"><div style="width:${Math.min(100, pct)}%"></div></div>
+        </div>`;
+      ficha.addEventListener("click", () => abrirLibro(libro.id, libro.titulo));
+      cont.appendChild(ficha);
+    }
+    if (!datos.libros.length) cont.innerHTML = "<p>Aún no hay libros.</p>";
+  } catch (err) {
+    $("cargando").textContent = "No se pudo cargar la biblioteca.";
+    if (err.status === 401) ver("login");
+  }
+}
+
+/* ---------------- lector ---------------- */
+async function abrirLibro(id, titulo) {
+  ver("lector");
+  $("titulo-libro").textContent = titulo || id;
+  $("zona-lector").innerHTML = "";
+  try {
+    const resp = await fetch(`${API}/api/libros/${id}/epub`, { credentials: "include" });
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const buf = await resp.arrayBuffer();
+
+    estado.libroId = id;
+    estado.book = ePub(buf);
+    estado.rendition = estado.book.renderTo("zona-lector", {
+      width: "100%", height: "100%", flow: "paginated", spread: "none",
+    });
+
+    aplicarTema();
+    aplicarTipografia();
+
+    const progreso = await api(`/api/libros/${id}/progreso`).catch(() => ({}));
+    await estado.rendition.display(progreso.ubicacion || undefined);
+
+    let guardado = null;
+    estado.rendition.on("relocated", (loc) => {
+      estado.ubicacion = loc.start.cfi;
+      const pct = Math.round((loc.start.percentage || 0) * 1000) / 10;
+      $("relleno-progreso").style.width = pct + "%";
+      $("texto-progreso").textContent = pct.toFixed(0) + "%";
+      clearTimeout(guardado);
+      guardado = setTimeout(() => {
+        api(`/api/libros/${id}/progreso`, {
+          method: "POST",
+          body: JSON.stringify({ ubicacion: loc.start.cfi, porcentaje: pct }),
+        }).catch(() => {});
+      }, 2500);
+    });
+
+    estado.book.loaded.navigation.then((nav) => {
+      const ul = $("lista-indice");
+      ul.innerHTML = "";
+      const pinta = (items, nivel) => {
+        for (const item of items) {
+          const li = document.createElement("li");
+          li.textContent = (nivel ? "· ".repeat(nivel) : "") + item.label.trim();
+          li.addEventListener("click", () => {
+            estado.rendition.display(item.href);
+            cerrarPaneles();
+          });
+          ul.appendChild(li);
+          if (item.subitems && item.subitems.length) pinta(item.subitems, nivel + 1);
+        }
+      };
+      pinta(nav.toc, 0);
+    });
+
+    cargarMarcadores();
+    aviso("📖 " + (titulo || id));
+  } catch (err) {
+    aviso("No se pudo abrir el libro");
+    ver("biblioteca");
+  }
+}
+
+function siguiente() { animarPagina("next"); estado.rendition && estado.rendition.next(); }
+function anterior() { animarPagina("prev"); estado.rendition && estado.rendition.prev(); }
+
+function animarPagina(dir) {
+  const el = $("zona-lector");
+  el.classList.remove("anim-next", "anim-prev", "anim-fade");
+  if (estado.anim === "ninguno") return;
+  void el.offsetWidth; // reflow para reiniciar la animación
+  el.classList.add(
+    estado.anim === "fundido" ? "anim-fade" :
+    dir === "next" ? "anim-next" : "anim-prev"
+  );
+}
+
+$("btn-sig").addEventListener("click", siguiente);
+$("btn-ant").addEventListener("click", anterior);
+document.addEventListener("keydown", (e) => {
+  if ($("vista-lector").classList.contains("oculto")) return;
+  if (e.key === "ArrowRight" || e.key === "PageDown") siguiente();
+  if (e.key === "ArrowLeft" || e.key === "PageUp") anterior();
+});
+
+// gesto swipe
+let toqueX = null;
+$("zona-lector").addEventListener("touchstart", (e) => { toqueX = e.touches[0].clientX; }, { passive: true });
+$("zona-lector").addEventListener("touchend", (e) => {
+  if (toqueX === null) return;
+  const dx = e.changedTouches[0].clientX - toqueX;
+  if (Math.abs(dx) > 55) (dx < 0 ? siguiente : anterior)();
+  toqueX = null;
+}, { passive: true });
+
+/* ---------------- temas y tipografía ---------------- */
+function aplicarTema() {
+  document.body.className = "tema-" + estado.tema;
+  localStorage.setItem("blib.tema", estado.tema);
+  const paleta = {
+    claro: { fondo: "#fafafa", texto: "#1b1b1f" },
+    sepia: { fondo: "#f4ecd8", texto: "#5b4636" },
+    noche: { fondo: "#141417", texto: "#d4d4d8" },
+  }[estado.tema];
+  if (estado.rendition) {
+    estado.rendition.themes.default({
+      body: { color: paleta.texto, background: paleta.fondo },
+      a: { color: paleta.texto },
+      p: { "text-align": "justify", "line-height": String(estado.linea / 100) },
+    });
+    estado.rendition.themes.override("color", paleta.texto);
+    estado.rendition.themes.override("background", paleta.fondo);
+    estado.rendition.themes.fontSize(estado.fuente + "%");
+  }
+  aplicarBrillo();
+  document.querySelectorAll(".btn-tema").forEach((b) =>
+    b.classList.toggle("activa", b.dataset.tema === estado.tema));
+}
+
+function aplicarBrillo() {
+  localStorage.setItem("blib.brillo", String(estado.brillo));
+  $("zona-lector").style.filter = `brightness(${estado.brillo / 100})`;
+  $("valor-brillo").textContent = estado.brillo + "%";
+}
+
+function aplicarTipografia() {
+  localStorage.setItem("blib.fuente", String(estado.fuente));
+  localStorage.setItem("blib.linea", String(estado.linea));
+  $("valor-fuente").textContent = estado.fuente + "%";
+  if (estado.rendition) {
+    estado.rendition.themes.fontSize(estado.fuente + "%");
+    estado.rendition.themes.override("line-height", String(estado.linea / 100));
+  }
+}
+
+document.querySelectorAll(".btn-tema").forEach((b) =>
+  b.addEventListener("click", () => { estado.tema = b.dataset.tema; aplicarTema(); }));
+$("inp-brillo").addEventListener("input", (e) => { estado.brillo = Number(e.target.value); aplicarBrillo(); });
+$("inp-fuente").addEventListener("input", (e) => { estado.fuente = Number(e.target.value); aplicarTipografia(); });
+$("inp-linea").addEventListener("input", (e) => { estado.linea = Number(e.target.value); aplicarTipografia(); });
+$("sel-animacion").addEventListener("change", (e) => {
+  estado.anim = e.target.value;
+  localStorage.setItem("blib.anim", estado.anim);
+});
+
+/* ---------------- marcadores ---------------- */
+async function cargarMarcadores() {
+  const ul = $("lista-marcadores");
+  ul.innerHTML = "";
+  try {
+    const datos = await api(`/api/libros/${estado.libroId}/marcadores`);
+    for (const m of datos.marcadores) {
+      const li = document.createElement("li");
+      const nom = document.createElement("span");
+      nom.textContent = m.nombre;
+      nom.addEventListener("click", () => {
+        estado.rendition.display(m.ubicacion);
+        cerrarPaneles();
+      });
+      const borrar = document.createElement("button");
+      borrar.className = "borrar";
+      borrar.textContent = "✕";
+      borrar.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        await api(`/api/libros/${estado.libroId}/marcadores/${m.id}`, { method: "DELETE" }).catch(() => {});
+        cargarMarcadores();
+      });
+      li.append(nom, borrar);
+      ul.appendChild(li);
+    }
+    if (!datos.marcadores.length) ul.innerHTML = "<li style='opacity:.5'>Sin marcadores</li>";
+  } catch (e) {}
+}
+
+$("btn-marcador").addEventListener("click", async () => {
+  if (!estado.ubicacion) return aviso("Primero abre el libro");
+  const nombre = prompt("Nombre del marcador:", "Marcador " + new Date().toLocaleDateString("es-CO"));
+  if (nombre === null) return;
+  await api(`/api/libros/${estado.libroId}/marcadores`, {
+    method: "POST",
+    body: JSON.stringify({ nombre: nombre || "Marcador", ubicacion: estado.ubicacion }),
+  }).catch(() => {});
+  cargarMarcadores();
+  aviso("⭐ Marcador guardado");
+});
+
+/* ---------------- paneles ---------------- */
+function cerrarPaneles() {
+  $("panel-lateral").classList.add("oculto");
+  $("panel-ajustes").classList.add("oculto");
+  $("velo").classList.add("oculto");
+}
+function abrirPanel(cual) {
+  cerrarPaneles();
+  $(cual).classList.remove("oculto");
+  $("velo").classList.remove("oculto");
+}
+$("btn-indice").addEventListener("click", () => abrirPanel("panel-lateral"));
+$("btn-ajustes").addEventListener("click", () => abrirPanel("panel-ajustes"));
+$("btn-cerrar-panel").addEventListener("click", cerrarPaneles);
+$("btn-cerrar-ajustes").addEventListener("click", cerrarPaneles);
+$("velo").addEventListener("click", cerrarPaneles);
+$("btn-volver").addEventListener("click", async () => {
+  cerrarPaneles();
+  if (estado.rendition) { estado.rendition.destroy(); estado.rendition = null; estado.book = null; }
+  await cargarBiblioteca();
+  ver("biblioteca");
+});
+$("pest-indice").addEventListener("click", () => {
+  $("lista-indice").classList.remove("oculto");
+  $("lista-marcadores").classList.add("oculto");
+  $("pest-indice").classList.add("activa");
+  $("pest-marcadores").classList.remove("activa");
+});
+$("pest-marcadores").addEventListener("click", () => {
+  $("lista-marcadores").classList.remove("oculto");
+  $("lista-indice").classList.add("oculto");
+  $("pest-marcadores").classList.add("activa");
+  $("pest-indice").classList.remove("activa");
+});
+
+/* ---------------- arranque ---------------- */
+(async function iniciar() {
+  $("inp-brillo").value = estado.brillo;
+  $("inp-fuente").value = estado.fuente;
+  $("inp-linea").value = estado.linea;
+  $("sel-animacion").value = estado.anim;
+  aplicarBrillo();
+  try {
+    await api("/api/libros");
+    await cargarBiblioteca();
+    ver("biblioteca");
+  } catch (err) {
+    ver("login");
+  }
+})();

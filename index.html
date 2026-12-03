@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1b1f">
+<title>Bliblioteca</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body class="tema-noche">
+
+<header id="barra-superior" class="oculto">
+  <button id="btn-volver" class="icono" title="Volver a la biblioteca">←</button>
+  <div id="titulo-libro">Bliblioteca</div>
+  <div class="acciones">
+    <button id="btn-indice" class="icono" title="Índice">☰</button>
+    <button id="btn-marcador" class="icono" title="Guardar marcador">★</button>
+    <button id="btn-ajustes" class="icono" title="Ajustes de lectura">⚙</button>
+    <button id="btn-salir" class="icono" title="Cerrar sesión">⏻</button>
+  </div>
+</header>
+
+<!-- ============ LOGIN ============ -->
+<section id="vista-login" class="vista">
+  <div class="tarjeta-login">
+    <h1>📚 Bliblioteca</h1>
+    <p class="subtitulo">Tu biblioteca personal</p>
+    <form id="form-login">
+      <input id="inp-usuario" type="text" placeholder="Usuario" autocomplete="username" required>
+      <input id="inp-clave" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+      <button type="submit" class="boton-principal">Entrar</button>
+      <div id="error-login" class="error"></div>
+    </form>
+  </div>
+</section>
+
+<!-- ============ BIBLIOTECA ============ -->
+<section id="vista-biblioteca" class="vista oculto">
+  <h2>Mi biblioteca</h2>
+  <div id="estanteria" class="estanteria"></div>
+  <div id="cargando" class="cargando">Cargando…</div>
+</section>
+
+<!-- ============ LECTOR ============ -->
+<section id="vista-lector" class="vista oculto">
+  <div id="zona-lector"></div>
+  <button id="btn-ant" class="zona-tap izq" aria-label="Página anterior"></button>
+  <button id="btn-sig" class="zona-tap der" aria-label="Página siguiente"></button>
+  <div id="barra-progreso"><div id="relleno-progreso"></div><span id="texto-progreso">0%</span></div>
+</section>
+
+<!-- Panel lateral: índice + marcadores -->
+<aside id="panel-lateral" class="panel oculto">
+  <div class="panel-encabezado">
+    <button id="btn-cerrar-panel" class="icono">✕</button>
+    <div class="panel-pestana">
+      <button id="pest-indice" class="pestana activa">Índice</button>
+      <button id="pest-marcadores" class="pestana">Marcadores</button>
+    </div>
+  </div>
+  <ul id="lista-indice" class="lista-panel"></ul>
+  <ul id="lista-marcadores" class="lista-panel oculto"></ul>
+</aside>
+
+<!-- Panel ajustes -->
+<aside id="panel-ajustes" class="panel oculto">
+  <div class="panel-encabezado">
+    <button id="btn-cerrar-ajustes" class="icono">✕</button>
+    <strong>Ajustes de lectura</strong>
+  </div>
+  <div class="ajuste">
+    <label>Tema</label>
+    <div class="grupo-botones">
+      <button class="btn-tema" data-tema="claro">☀️ Claro</button>
+      <button class="btn-tema" data-tema="sepia">📜 Sepia</button>
+      <button class="btn-tema" data-tema="noche">🌙 Noche</button>
+    </div>
+  </div>
+  <div class="ajuste">
+    <label>Brillo <span id="valor-brillo">100%</span></label>
+    <input id="inp-brillo" type="range" min="45" max="100" value="100">
+  </div>
+  <div class="ajuste">
+    <label>Tamaño de fuente <span id="valor-fuente">100%</span></label>
+    <input id="inp-fuente" type="range" min="80" max="180" step="10" value="100">
+  </div>
+  <div class="ajuste">
+    <label>Interlineado</label>
+    <input id="inp-linea" type="range" min="120" max="220" step="10" value="165">
+  </div>
+  <div class="ajuste">
+    <label>Animación de página</label>
+    <select id="sel-animacion">
+      <option value="deslizamiento">Deslizamiento</option>
+      <option value="fundido">Fundido</option>
+      <option value="ninguno">Ninguna</option>
+    </select>
+  </div>
+</aside>
+
+<div id="velo" class="velo oculto"></div>
+<div id="aviso" class="aviso oculto"></div>
+
+<script src="vendor/jszip.min.js"></script>
+<script src="vendor/epub.min.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

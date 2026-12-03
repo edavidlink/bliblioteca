@@ -1,0 +1,15 @@
+{
+  "name": "Bliblioteca",
+  "short_name": "Bliblioteca",
+  "description": "Tu biblioteca personal de lectura",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#141417",
+  "theme_color": "#1b1b1f",
+  "lang": "es",
+  "icons": [
+    { "src": "icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

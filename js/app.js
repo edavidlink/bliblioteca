@@ -171,7 +171,17 @@ async function abrirLibro(id, titulo) {
     aplicarFormato();
 
     const progreso = await api(`/api/libros/${id}/progreso`).catch(() => ({}));
-    await estado.rendition.display(progreso.ubicacion || undefined);
+    const totalPag = estado.paginasPdf || estado.book.spine.spineItems.length || 1;
+    const ubi = String(progreso.ubicacion || "");
+    let destino;
+    if (/^p\d{4}\.xhtml$/.test(ubi) || /\[p\d{4}\]/.test(ubi)) {
+      destino = ubi;
+    } else {
+      // progreso antiguo (CFI de otra estructura): abrir por porcentaje
+      const p = Math.min(totalPag, Math.max(1, Math.round(((progreso.porcentaje || 0) / 100) * totalPag) || 1));
+      destino = "p" + String(p).padStart(4, "0") + ".xhtml";
+    }
+    await estado.rendition.display(destino).catch(() => estado.rendition.display());
 
     let guardado = null;
     estado.rendition.on("relocated", (loc) => {
@@ -190,7 +200,10 @@ async function abrirLibro(id, titulo) {
       guardado = setTimeout(() => {
         api(`/api/libros/${id}/progreso`, {
           method: "POST",
-          body: JSON.stringify({ ubicacion: loc.start.cfi, porcentaje: pct }),
+          body: JSON.stringify({
+            ubicacion: "p" + String(pagina).padStart(4, "0") + ".xhtml",
+            porcentaje: pct,
+          }),
         }).catch(() => {});
       }, 2500);
     });
@@ -229,7 +242,11 @@ function moverPagina(delta) {
   const actual = estado.paginaActual || 1;
   const nuevo = Math.max(1, Math.min(total, actual + delta));
   if (nuevo !== actual) {
-    r.display("p" + String(nuevo).padStart(4, "0") + ".xhtml");
+    const href = "p" + String(nuevo).padStart(4, "0") + ".xhtml";
+    r.display(href).catch(() => {
+      const sec = estado.book.spine.get(href);
+      if (sec) r.display(sec.cfiFromElement(sec.document ? sec.document.body : sec.documentElement));
+    });
   }
 }
 function siguiente() { moverPagina(+1); }

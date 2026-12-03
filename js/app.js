@@ -18,7 +18,9 @@ function ver(nombre) {
   for (const v of ["login", "biblioteca", "lector"]) {
     $("vista-" + v).classList.toggle("oculto", v !== nombre);
   }
-  $("barra-superior").classList.toggle("oculto", nombre !== "lector");
+  $("barra-superior").classList.toggle("oculto", nombre === "login");
+  $("btn-volver").style.display = nombre === "lector" ? "" : "none";
+  if (nombre !== "lector") $("titulo-libro").textContent = "📚 Bliblioteca";
 }
 
 let avisoTimer = null;
@@ -60,6 +62,7 @@ $("form-login").addEventListener("submit", async (e) => {
       }),
     });
     if (datos.token) localStorage.setItem("blib.token", datos.token);
+    if (datos.usuario) localStorage.setItem("blib.usuario", datos.usuario);
     $("inp-clave").value = "";
     const ok = await cargarBiblioteca();
     if (ok) ver("biblioteca");
@@ -78,6 +81,21 @@ $("btn-salir").addEventListener("click", async () => {
 });
 
 /* ---------------- biblioteca ---------------- */
+async function portadaDe(libro) {
+  /* Las <img> no envían headers: la portada se trae con token y se sirve como blob */
+  try {
+    const token = localStorage.getItem("blib.token");
+    const r = await fetch(API + libro.portada, {
+      credentials: "include",
+      headers: token ? { Authorization: "Bearer " + token } : {},
+    });
+    if (!r.ok) return "icono.svg";
+    return URL.createObjectURL(await r.blob());
+  } catch (e) {
+    return "icono.svg";
+  }
+}
+
 async function cargarBiblioteca() {
   const cont = $("estanteria");
   cont.innerHTML = "";
@@ -90,7 +108,7 @@ async function cargarBiblioteca() {
       ficha.className = "ficha";
       const pct = await api(`/api/libros/${libro.id}/progreso`).then(p => p.porcentaje || 0).catch(() => 0);
       ficha.innerHTML = `
-        <img src="${API}${libro.portada}" alt="Portada" loading="lazy">
+        <img src="${await portadaDe(libro)}" alt="Portada" loading="lazy">
         <div class="datos">
           <div class="titulo">${libro.titulo}</div>
           <div class="autor">${libro.autor || ""}</div>
@@ -336,9 +354,45 @@ $("pest-marcadores").addEventListener("click", () => {
   $("pest-indice").classList.remove("activa");
 });
 
+/* ---------------- perfil (usuario y contraseña) ---------------- */
+$("btn-cambiar-usuario").addEventListener("click", async () => {
+  const nuevo = $("inp-nuevo-usuario").value.trim();
+  if (!nuevo) return aviso("Escribe el nuevo usuario");
+  const clave = prompt("Confirma tu contraseña actual para cambiar el usuario:");
+  if (clave === null) return;
+  try {
+    const r = await api("/api/cambiar-usuario", {
+      method: "POST",
+      body: JSON.stringify({ clave_actual: clave, usuario: nuevo }),
+    });
+    localStorage.setItem("blib.usuario", r.usuario);
+    aviso("✅ Usuario actualizado: " + r.usuario);
+  } catch (e) {
+    aviso("❌ No se pudo cambiar el usuario");
+  }
+});
+
+$("btn-cambiar-clave").addEventListener("click", async () => {
+  try {
+    await api("/api/cambiar-clave", {
+      method: "POST",
+      body: JSON.stringify({
+        actual: $("inp-clave-actual").value,
+        nueva: $("inp-clave-nueva").value,
+      }),
+    });
+    $("inp-clave-actual").value = "";
+    $("inp-clave-nueva").value = "";
+    aviso("✅ Contraseña cambiada");
+  } catch (e) {
+    aviso("❌ No se pudo cambiar la contraseña");
+  }
+});
+
 /* ---------------- arranque ---------------- */
 (async function iniciar() {
   $("inp-brillo").value = estado.brillo;
+  $("inp-nuevo-usuario").value = localStorage.getItem("blib.usuario") || "";
   $("inp-fuente").value = estado.fuente;
   $("inp-linea").value = estado.linea;
   $("sel-animacion").value = estado.anim;

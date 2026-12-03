@@ -122,6 +122,15 @@ body.tema-noche { --fondo: #141417; --texto: #d4d4d8; --superficie: #1e1e23; --a
 
 .ajuste { margin-bottom: 20px; }
 .ajuste label { display: block; font-size: 13px; opacity: .8; margin-bottom: 8px; }
+.ajuste input[type="text"], .ajuste input[type="password"] {
+  width: 100%; padding: 10px 12px; margin-bottom: 8px; border-radius: 10px;
+  border: 1px solid rgba(127,127,127,.35); background: transparent; color: var(--texto);
+  font-size: 14px;
+}
+.boton-mini {
+  width: 100%; padding: 10px; border-radius: 10px; border: none; cursor: pointer;
+  background: var(--acento); color: #fff; font-size: 14px; font-weight: 600;
+}
 .grupo-botones { display: flex; gap: 8px; }
 .btn-tema {
   flex: 1; padding: 10px 6px; border-radius: 10px; cursor: pointer; font-size: 13px;

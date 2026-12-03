@@ -175,21 +175,39 @@ async function abrirLibro(id, titulo) {
     await estado.rendition.display(progreso.ubicacion || undefined);
 
     let guardado = null;
+    estado.fracVistas = {};
+    estado.rendition.on("rendered", (section, view) => {
+      try { estado.fracVistas[section.href] = view.contents; } catch (e) {}
+    });
     estado.rendition.on("relocated", (loc) => {
       estado.ubicacion = loc.start.cfi;
       const b = estado.book;
       const totalPdf = estado.paginasPdf || 0;
       const secs = estado.paginasSec || [];
-      let pagina = 1;
       const m = /ch(\d+)/.exec(loc.start.href || "");
       const sec = m ? secs[Number(m[1]) - 1] : null;
+      const disp = (loc.start && loc.start.displayed) || {};
+      const pctLibro = (b && b.locations && b.locations.length())
+        ? (b.locations.percentageFromCfi(loc.start.cfi) || 0)
+        : (loc.start.percentage || 0);
+      let pagina = 1;
+      let dentro = 0;
+      if (disp.total > 1) {
+        dentro = Math.min(1, Math.max(0, (disp.page - 1) / disp.total));
+      } else {
+        try {
+          const c = (estado.fracVistas || {})[loc.start.href];
+          if (c && c.window) {
+            const w = c.window;
+            const denom = Math.max(1, w.document.documentElement.scrollHeight - w.innerHeight);
+            dentro = Math.min(1, Math.max(0, w.scrollY / denom));
+          }
+        } catch (e) {}
+      }
       if (sec && totalPdf) {
-        const dentro = Math.min(1, Math.max(0, loc.start.percentage || 0));
         pagina = sec.inicio + Math.round(dentro * Math.max(0, sec.fin - sec.inicio));
-      } else if (b && b.locations && b.locations.length() && totalPdf) {
-        pagina = 1 + Math.round((b.locations.percentageFromCfi(loc.start.cfi) || 0) * (totalPdf - 1));
       } else if (totalPdf) {
-        pagina = 1 + Math.round((loc.start.percentage || 0) * (totalPdf - 1));
+        pagina = 1 + Math.round(pctLibro * (totalPdf - 1));
       }
       const totalVis = Math.max(1, (totalPdf || 1) - 1);
       const paginaVis = Math.min(totalVis, Math.max(1, pagina - 1));

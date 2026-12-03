@@ -156,24 +156,31 @@ async function abrirLibro(id, titulo) {
     estado.libroId = id;
     estado.book = ePub(buf);
     estado.rendition = estado.book.renderTo("zona-lector", {
-      width: "100%", height: "100%", flow: "paginated", spread: "none",
+      width: "100%", height: "100%", flow: "scrolled-doc", spread: "none",
     });
 
     aplicarTema();
     aplicarTipografia();
     aplicarFormato();
 
+    await estado.book.locations.generate(1200).catch(() => null);
     const progreso = await api(`/api/libros/${id}/progreso`).catch(() => ({}));
     await estado.rendition.display(progreso.ubicacion || undefined);
 
     let guardado = null;
     estado.rendition.on("relocated", (loc) => {
       estado.ubicacion = loc.start.cfi;
-      const pct = Math.round((loc.start.percentage || 0) * 1000) / 10;
+      const b = estado.book;
+      let pct = Math.round((loc.start.percentage || 0) * 1000) / 10;
+      let idx = null, total = null;
+      if (b && b.locations && b.locations.length()) {
+        total = b.locations.total;
+        idx = b.locations.locationFromCfi(loc.start.cfi);
+        pct = Math.round((b.locations.percentageFromCfi(loc.start.cfi) || 0) * 1000) / 10;
+      }
       $("relleno-progreso").style.width = pct + "%";
-      const disp = (loc.start && loc.start.displayed) || {};
       $("paginacion").textContent =
-        (disp.page ? "pág. " + disp.page + " de " + disp.total : "") + " · " + pct.toFixed(0) + "%";
+        (idx !== null ? "pág. " + (idx + 1) + " de " + total : "") + " · " + pct.toFixed(0) + "%";
       clearTimeout(guardado);
       guardado = setTimeout(() => {
         api(`/api/libros/${id}/progreso`, {
@@ -209,8 +216,22 @@ async function abrirLibro(id, titulo) {
   }
 }
 
-function siguiente() { animarPagina("next"); estado.rendition && estado.rendition.next(); }
-function anterior() { animarPagina("prev"); estado.rendition && estado.rendition.prev(); }
+function moverPagina(delta) {
+  animarPagina(delta > 0 ? "next" : "prev");
+  const b = estado.book, r = estado.rendition;
+  if (!r) return;
+  if (b && b.locations && b.locations.length() && estado.ubicacion) {
+    const idx = b.locations.locationFromCfi(estado.ubicacion) ?? 0;
+    const nuevo = Math.max(0, Math.min(b.locations.total - 1, idx + delta));
+    r.display(b.locations.cfiFromLocation(nuevo));
+  } else if (delta > 0) {
+    r.next();
+  } else {
+    r.prev();
+  }
+}
+function siguiente() { moverPagina(+1); }
+function anterior() { moverPagina(-1); }
 
 function animarPagina(dir) {
   const el = $("zona-lector");

@@ -343,7 +343,10 @@ $("sel-animacion").addEventListener("change", (e) => {
 /* ---------------- badges de página (🔖 marcador / 📝 nota) ---------------- */
 function paginaDeCfi(cfi) {
   const m = /\[p(\d{4})\]/.exec(cfi || "");
-  return m ? Number(m[1]) : null;
+  if (m) return Number(m[1]);
+  // respaldo: el paso del lomo en el CFI (/6/2N → página N)
+  const s = /\/6\/(\d+)/.exec(cfi || "");
+  return s ? Math.round(Number(s[1]) / 2) : null;
 }
 
 function pintarBadgePagina(pagina) {

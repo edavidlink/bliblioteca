@@ -11,6 +11,16 @@ const estado = {
   fuente: Number(localStorage.getItem("blib.fuente") || 100),
   linea: Number(localStorage.getItem("blib.linea") || 165),
   anim: localStorage.getItem("blib.anim") || "deslizamiento",
+  familia: localStorage.getItem("blib.familia") || "serif",
+  formato: localStorage.getItem("blib.formato") || "vertical",
+};
+
+const FUENTES = {
+  serif: "Georgia, 'Times New Roman', serif",
+  inter: "'Inter', -apple-system, 'Segoe UI', sans-serif",
+  sans: "-apple-system, 'Segoe UI', Roboto, sans-serif",
+  georgia: "Georgia, serif",
+  mono: "'Courier New', monospace",
 };
 
 /* ---------------- utilidades ---------------- */
@@ -151,6 +161,7 @@ async function abrirLibro(id, titulo) {
 
     aplicarTema();
     aplicarTipografia();
+    aplicarFormato();
 
     const progreso = await api(`/api/libros/${id}/progreso`).catch(() => ({}));
     await estado.rendition.display(progreso.ubicacion || undefined);
@@ -160,7 +171,9 @@ async function abrirLibro(id, titulo) {
       estado.ubicacion = loc.start.cfi;
       const pct = Math.round((loc.start.percentage || 0) * 1000) / 10;
       $("relleno-progreso").style.width = pct + "%";
-      $("texto-progreso").textContent = pct.toFixed(0) + "%";
+      const disp = (loc.start && loc.start.displayed) || {};
+      $("paginacion").textContent =
+        (disp.page ? "pág. " + disp.page + " de " + disp.total : "") + " · " + pct.toFixed(0) + "%";
       clearTimeout(guardado);
       guardado = setTimeout(() => {
         api(`/api/libros/${id}/progreso`, {
@@ -212,6 +225,8 @@ function animarPagina(dir) {
 
 $("btn-sig").addEventListener("click", siguiente);
 $("btn-ant").addEventListener("click", anterior);
+$("btn-sig-nav").addEventListener("click", siguiente);
+$("btn-ant-nav").addEventListener("click", anterior);
 document.addEventListener("keydown", (e) => {
   if ($("vista-lector").classList.contains("oculto")) return;
   if (e.key === "ArrowRight" || e.key === "PageDown") siguiente();
@@ -265,7 +280,14 @@ function aplicarTipografia() {
   if (estado.rendition) {
     estado.rendition.themes.fontSize(estado.fuente + "%");
     estado.rendition.themes.override("line-height", String(estado.linea / 100));
+    estado.rendition.themes.override("font-family", FUENTES[estado.familia] || FUENTES.serif);
   }
+}
+
+function aplicarFormato() {
+  const z = $("zona-lector");
+  z.className = "formato-" + estado.formato;
+  localStorage.setItem("blib.formato", estado.formato);
 }
 
 document.querySelectorAll(".btn-tema").forEach((b) =>
@@ -354,6 +376,17 @@ $("pest-marcadores").addEventListener("click", () => {
   $("pest-indice").classList.remove("activa");
 });
 
+$("sel-fuente").addEventListener("change", (e) => {
+  estado.familia = e.target.value;
+  localStorage.setItem("blib.familia", estado.familia);
+  aplicarTipografia();
+});
+$("sel-formato").addEventListener("change", (e) => {
+  estado.formato = e.target.value;
+  aplicarFormato();
+  if (estado.rendition) estado.rendition.display(estado.ubicacion || undefined);
+});
+
 /* ---------------- perfil (usuario y contraseña) ---------------- */
 $("btn-cambiar-usuario").addEventListener("click", async () => {
   const nuevo = $("inp-nuevo-usuario").value.trim();
@@ -393,6 +426,8 @@ $("btn-cambiar-clave").addEventListener("click", async () => {
 (async function iniciar() {
   $("inp-brillo").value = estado.brillo;
   $("inp-nuevo-usuario").value = localStorage.getItem("blib.usuario") || "";
+  $("sel-fuente").value = estado.familia;
+  $("sel-formato").value = estado.formato;
   $("inp-fuente").value = estado.fuente;
   $("inp-linea").value = estado.linea;
   $("sel-animacion").value = estado.anim;

@@ -12,13 +12,13 @@
 <body class="tema-noche">
 
 <header id="barra-superior" class="oculto">
-  <button id="btn-volver" class="icono" title="Volver a la biblioteca">←</button>
-  <div id="titulo-libro">Bliblioteca</div>
+  <button id="btn-volver" class="icono" title="Inicio (biblioteca)">🏠</button>
+  <div id="titulo-libro">📚 Bliblioteca</div>
   <div class="acciones">
-    <button id="btn-indice" class="icono" title="Índice">☰</button>
-    <button id="btn-marcador" class="icono" title="Guardar marcador">★</button>
-    <button id="btn-ajustes" class="icono" title="Ajustes de lectura">⚙</button>
-    <button id="btn-salir" class="icono" title="Cerrar sesión">⏻</button>
+    <button id="btn-indice" class="icono" title="Índice">📑</button>
+    <button id="btn-marcador" class="icono" title="Guardar marcador">🔖</button>
+    <button id="btn-ajustes" class="icono" title="Ajustes">⚙️</button>
+    <button id="btn-salir" class="icono" title="Cerrar sesión">🚪</button>
   </div>
 </header>
 
@@ -45,10 +45,15 @@
 
 <!-- ============ LECTOR ============ -->
 <section id="vista-lector" class="vista oculto">
-  <div id="zona-lector"></div>
+  <div id="zona-lector" class="formato-vertical"></div>
   <button id="btn-ant" class="zona-tap izq" aria-label="Página anterior"></button>
   <button id="btn-sig" class="zona-tap der" aria-label="Página siguiente"></button>
-  <div id="barra-progreso"><div id="relleno-progreso"></div><span id="texto-progreso">0%</span></div>
+  <div id="barra-inferior">
+    <button id="btn-ant-nav" class="nav-btn" title="Anterior">◀️</button>
+    <div id="paginacion">—</div>
+    <button id="btn-sig-nav" class="nav-btn" title="Siguiente">▶️</button>
+  </div>
+  <div id="barra-progreso"><div id="relleno-progreso"></div></div>
 </section>
 
 <!-- Panel lateral: índice + marcadores -->
@@ -100,6 +105,25 @@
   <div class="ajuste">
     <label>Interlineado</label>
     <input id="inp-linea" type="range" min="120" max="220" step="10" value="165">
+  </div>
+  <div class="ajuste">
+    <label>Tipografía</label>
+    <select id="sel-fuente">
+      <option value="serif">📖 Serif (clásica)</option>
+      <option value="inter">🔤 Inter</option>
+      <option value="sans">🅱️ Sans (sistema)</option>
+      <option value="georgia">📜 Georgia</option>
+      <option value="mono">⌨️ Monoespaciada</option>
+    </select>
+  </div>
+  <div class="ajuste">
+    <label>Formato de página</label>
+    <select id="sel-formato">
+      <option value="vertical">📱 Vertical 9:16</option>
+      <option value="libro">📕 Libro 2:3</option>
+      <option value="completa">🖥️ Pantalla completa</option>
+      <option value="pc">🖥️ PC 16:9</option>
+    </select>
   </div>
   <div class="ajuste">
     <label>Animación de página</label>

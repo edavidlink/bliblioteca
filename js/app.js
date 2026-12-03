@@ -175,12 +175,16 @@ async function abrirLibro(id, titulo) {
     estado.rendition.on("relocated", (loc) => {
       estado.ubicacion = loc.start.cfi;
       const b = estado.book;
-      let pct = Math.round((loc.start.percentage || 0) * 1000) / 10;
-      let idx = null, total = null;
+      let pct, idx = null, total = null;
       if (b && b.locations && b.locations.length()) {
         total = b.locations.total;
         idx = b.locations.locationFromCfi(loc.start.cfi);
         pct = Math.round((b.locations.percentageFromCfi(loc.start.cfi) || 0) * 1000) / 10;
+      } else if (b && b.spine && b.spine.spineItems.length) {
+        const i = b.spine.spineItems.findIndex((x) => x.href === loc.start.href);
+        pct = Math.round(((i >= 0 ? i : 0) / b.spine.spineItems.length) * 1000) / 10;
+      } else {
+        pct = Math.round((loc.start.percentage || 0) * 1000) / 10;
       }
       $("relleno-progreso").style.width = pct + "%";
       $("paginacion").textContent =

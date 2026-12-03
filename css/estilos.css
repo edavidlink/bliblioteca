@@ -108,6 +108,44 @@ body.tema-noche { --fondo: #141417; --texto: #d4d4d8; --superficie: #1e1e23; --a
   box-shadow: 0 2px 8px rgba(0,0,0,.25);
 }
 .nav-btn:active { transform: scale(.93); }
+
+/* ---------------- modal y Fase 3 ---------------- */
+#modal {
+  position: fixed; inset: 0; z-index: 60;
+  background: rgba(0,0,0,.55); display: flex;
+  align-items: center; justify-content: center; padding: 18px;
+}
+#modal-caja {
+  background: var(--superficie); color: var(--texto);
+  border-radius: 16px; max-width: 560px; width: 100%;
+  max-height: 82vh; overflow: auto;
+  box-shadow: 0 18px 60px rgba(0,0,0,.5);
+}
+#modal-cabecera {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 16px; border-bottom: 1px solid rgba(127,127,127,.25);
+  font-weight: 600; position: sticky; top: 0; background: var(--superficie);
+}
+#modal-cuerpo { padding: 14px 16px; font-size: 14px; }
+.ficha { display: flex; gap: 14px; }
+.ficha img { width: 110px; border-radius: 8px; align-self: flex-start; }
+.ficha p { margin: 4px 0; }
+.sinopsis { opacity: .85; font-style: italic; margin-top: 10px !important; }
+.fila-resultado {
+  display: flex; width: 100%; text-align: left; align-items: center; gap: 8px;
+  background: none; border: none; border-bottom: 1px solid rgba(127,127,127,.18);
+  color: var(--texto); padding: 10px 8px; cursor: pointer; font-size: 13px;
+}
+.fila-resultado:hover { background: rgba(127,127,127,.12); }
+mark { background: #ffd54d; color: #000; border-radius: 3px; padding: 0 2px; }
+.acciones-ficha { display: flex; gap: 8px; margin-top: 6px; }
+.btn-mini {
+  background: var(--fondo); border: none; border-radius: 8px;
+  width: 34px; height: 27px; cursor: pointer; font-size: 13px;
+}
+.btn-mini:active { transform: scale(.9); }
+.nota { justify-content: space-between; }
+.nota-texto { flex: 1; font-style: italic; }
 #paginacion { font-size: 13px; opacity: .8; min-width: 120px; text-align: center; }
 
 #barra-progreso {

@@ -123,6 +123,10 @@ async function cargarBiblioteca() {
           <div class="titulo">${libro.titulo}</div>
           <div class="autor">${libro.autor || ""}</div>
           <div class="barra-mini"><div style="width:${Math.min(100, pct)}%"></div></div>
+          <div class="acciones-ficha">
+            <button class="btn-mini" onclick="event.stopPropagation(); Fase3.ficha('${libro.id}')" title="Ficha">📋</button>
+            <button class="btn-mini" data-id="${libro.id}" data-act="descarga" onclick="event.stopPropagation(); Fase3.alternarDescarga('${libro.id}')" title="Descarga offline">⬇️</button>
+          </div>
         </div>`;
       ficha.addEventListener("click", () => abrirLibro(libro.id, libro.titulo));
       cont.appendChild(ficha);

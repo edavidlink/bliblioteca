@@ -1,5 +1,5 @@
 /* Bliblioteca — Service Worker: shell + descargas temporales offline */
-const CACHE = "bliblioteca-v3";
+const CACHE = "bliblioteca-v4";
 const SHELL = [
   "./",
   "./index.html",

@@ -51,10 +51,20 @@
   <div id="zona-lector" class="formato-vertical"></div>
   <button id="btn-ant" class="zona-tap izq" aria-label="Página anterior"></button>
   <button id="btn-sig" class="zona-tap der" aria-label="Página siguiente"></button>
+  <div id="badge-pagina" class="oculto"></div>
+  <div id="paleta" class="oculto">
+    <button class="color-btn" data-color="amarillo" title="Amarillo">🟨</button>
+    <button class="color-btn" data-color="verde" title="Verde">🟩</button>
+    <button class="color-btn" data-color="azul" title="Azul">🟦</button>
+    <button class="color-btn" data-color="rosa" title="Rosa">🟥</button>
+    <button class="color-btn" data-color="naranja" title="Naranja">🟧</button>
+    <button id="paleta-nota" title="Guardar como nota">📝</button>
+    <button id="paleta-cerrar" title="Cerrar">✖️</button>
+  </div>
   <div id="barra-inferior">
-    <button id="btn-ant-nav" class="nav-btn" title="Anterior">◀️</button>
+    <button id="btn-ant-nav" class="nav-btn" title="Página anterior">◀️</button>
     <div id="paginacion">—</div>
-    <button id="btn-sig-nav" class="nav-btn" title="Siguiente">▶️</button>
+    <button id="btn-sig-nav" class="nav-btn" title="Página siguiente">▶️</button>
   </div>
   <div id="barra-progreso"><div id="relleno-progreso"></div></div>
 </section>

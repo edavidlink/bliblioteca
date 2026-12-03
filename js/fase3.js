@@ -113,30 +113,73 @@
       }));
   }
 
-  /* ---------------- notas / subrayados ---------------- */
+  /* ---------------- notas y resaltador de colores ---------------- */
+  const COLORES = {
+    amarillo: "#ffe066", verde: "#a8e6a1", azul: "#a1c9ff",
+    rosa: "#ffb3c8", naranja: "#ffcc80",
+  };
+  let selActual = null;
+
+  function pintarResaltados() {
+    const r = estado.rendition;
+    if (!r) return;
+    api(`/api/libros/${estado.libroId}/notas`).then((d) => {
+      estado.notasLibro = d.notas || [];
+      estado.notasLibro.forEach((n) => {
+        try {
+          r.annotations.add("highlight", n.cfi, {}, null, "blib-hl",
+            { fill: COLORES[n.color] || COLORES.amarillo, "fill-opacity": "0.45" });
+        } catch (e) {}
+      });
+      if (typeof pintarBadgePagina === "function") pintarBadgePagina(estado.paginaActual || 1);
+    }).catch(() => null);
+  }
+
+  async function guardarSeleccion(tipo, color) {
+    if (!selActual) return;
+    await api(`/api/libros/${estado.libroId}/notas`, {
+      method: "POST",
+      body: JSON.stringify({ cfi: selActual.cfi, texto: selActual.texto, tipo, color: color || "amarillo" }),
+    });
+    try {
+      estado.rendition.annotations.add("highlight", selActual.cfi, {}, null, "blib-hl",
+        { fill: COLORES[color] || COLORES.amarillo, "fill-opacity": "0.45" });
+    } catch (e) {}
+    aviso(tipo === "nota" ? "📝 Nota guardada" : "🖍️ Resaltado guardado");
+    selActual = null;
+    $("paleta").classList.add("oculto");
+    pintarResaltados();
+  }
+
   function conectarNotas() {
     const r = estado.rendition;
     if (!r || r.__notasConectadas) return;
     r.__notasConectadas = true;
 
-    r.on("selected", async (cfiRange, contents) => {
+    r.on("selected", (cfiRange, contents) => {
       const texto = contents.window.getSelection().toString().trim();
       if (!texto) return;
-      if (!confirm(`📝 Guardar esta cita como nota?\n\n"${texto.slice(0, 140)}…"`)) return;
-      await api(`/api/libros/${estado.libroId}/notas`, {
-        method: "POST",
-        body: JSON.stringify({ cfi: cfiRange, texto, tipo: "nota" }),
-      });
-      r.annotations.add("highlight", cfiRange, {}, null, "blib-nota", {});
-      aviso("📝 Nota guardada");
+      selActual = { cfi: cfiRange, texto };
+      $("paleta").classList.remove("oculto");
     });
 
-    /* pintar las notas ya guardadas */
-    api(`/api/libros/${estado.libroId}/notas`).then((d) =>
-      (d.notas || []).forEach((n) => {
-        try { r.annotations.add("highlight", n.cfi, {}, null, "blib-nota", {}); } catch (e) {}
-      })).catch(() => null);
+    pintarResaltados();
   }
+
+  /* paleta de resaltado */
+  document.querySelectorAll("#paleta .color-btn").forEach((b) =>
+    b.addEventListener("click", () => guardarSeleccion("resaltado", b.dataset.color)));
+  $("paleta-nota").addEventListener("click", () => {
+    if (!selActual) return;
+    const t = prompt("📝 Nota para esta cita:", selActual.texto.slice(0, 120));
+    if (t === null) return;
+    selActual.texto = t;
+    guardarSeleccion("nota", "amarillo");
+  });
+  $("paleta-cerrar").addEventListener("click", () => {
+    selActual = null;
+    $("paleta").classList.add("oculto");
+  });
 
   async function verNotas() {
     const d = await api(`/api/libros/${estado.libroId}/notas`);
@@ -144,6 +187,7 @@
     if (!notas.length) return aviso("Sin notas aún — selecciona texto para crear una");
     modal(`📝 Mis notas (${notas.length})`, notas.map((n) => `
       <div class="fila-resultado nota">
+        <span class="chip-color" style="background:${COLORES[n.color] || COLORES.amarillo}"></span>
         <div class="nota-texto" data-cfi="${n.cfi}">"${(n.texto || "").slice(0, 180)}"</div>
         <button class="btn-mini" data-borrar-nota="${n.id}">🗑️</button>
       </div>`).join(""));

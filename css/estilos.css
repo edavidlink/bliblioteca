@@ -98,6 +98,24 @@ body.tema-noche { --fondo: #141417; --texto: #d4d4d8; --superficie: #1e1e23; --a
 }
 .zona-tap.izq { left: 0; } .zona-tap.der { right: 0; }
 
+#badge-pagina {
+  position: fixed; top: 58px; right: 12px; z-index: 30;
+  background: var(--superficie); border-radius: 10px;
+  padding: 4px 10px; font-size: 15px;
+  box-shadow: 0 2px 10px rgba(0,0,0,.3);
+}
+#paleta {
+  position: fixed; bottom: 66px; left: 50%; transform: translateX(-50%);
+  z-index: 55; display: flex; gap: 8px; align-items: center;
+  background: var(--superficie); padding: 8px 14px; border-radius: 14px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.4);
+}
+#paleta button {
+  border: none; background: none; font-size: 20px; cursor: pointer;
+  padding: 2px; border-radius: 8px;
+}
+#paleta button:active { transform: scale(.9); }
+
 #barra-inferior {
   position: fixed; bottom: 5px; left: 0; right: 0; height: 48px; z-index: 20;
   display: flex; align-items: center; justify-content: center; gap: 18px;
@@ -145,6 +163,7 @@ mark { background: #ffd54d; color: #000; border-radius: 3px; padding: 0 2px; }
 }
 .btn-mini:active { transform: scale(.9); }
 .nota { justify-content: space-between; }
+.chip-color { width: 13px; height: 13px; border-radius: 4px; display: inline-block; }
 .nota-texto { flex: 1; font-style: italic; }
 #paginacion { font-size: 13px; opacity: .8; min-width: 120px; text-align: center; }
 

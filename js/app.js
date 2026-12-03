@@ -170,51 +170,22 @@ async function abrirLibro(id, titulo) {
     aplicarTipografia();
     aplicarFormato();
 
-    await estado.book.locations.generate(1200).catch(() => null);
     const progreso = await api(`/api/libros/${id}/progreso`).catch(() => ({}));
     await estado.rendition.display(progreso.ubicacion || undefined);
 
     let guardado = null;
-    estado.fracVistas = {};
-    estado.rendition.on("rendered", (section, view) => {
-      try { estado.fracVistas[section.href] = view.contents; } catch (e) {}
-    });
     estado.rendition.on("relocated", (loc) => {
       estado.ubicacion = loc.start.cfi;
-      const b = estado.book;
-      const totalPdf = estado.paginasPdf || 0;
-      const secs = estado.paginasSec || [];
-      const m = /ch(\d+)/.exec(loc.start.href || "");
-      const sec = m ? secs[Number(m[1]) - 1] : null;
-      const disp = (loc.start && loc.start.displayed) || {};
-      const pctLibro = (b && b.locations && b.locations.length())
-        ? (b.locations.percentageFromCfi(loc.start.cfi) || 0)
-        : (loc.start.percentage || 0);
-      let pagina = 1;
-      let dentro = 0;
-      if (disp.total > 1) {
-        dentro = Math.min(1, Math.max(0, (disp.page - 1) / disp.total));
-      } else {
-        try {
-          const c = (estado.fracVistas || {})[loc.start.href];
-          if (c && c.window) {
-            const w = c.window;
-            const denom = Math.max(1, w.document.documentElement.scrollHeight - w.innerHeight);
-            dentro = Math.min(1, Math.max(0, w.scrollY / denom));
-          }
-        } catch (e) {}
-      }
-      if (sec && totalPdf) {
-        pagina = sec.inicio + Math.round(dentro * Math.max(0, sec.fin - sec.inicio));
-      } else if (totalPdf) {
-        pagina = 1 + Math.round(pctLibro * (totalPdf - 1));
-      }
-      const totalVis = Math.max(1, (totalPdf || 1) - 1);
-      const paginaVis = Math.min(totalVis, Math.max(1, pagina - 1));
-      const pct = Math.round((paginaVis / totalVis) * 1000) / 10;
+      // 1 archivo del EPUB = 1 página del PDF: cortes idénticos al libro fuente
+      const m = /p(\d{4})/.exec(loc.start.href || loc.start.cfi || "");
+      const pagina = m ? Number(m[1]) : 1;
+      const total = estado.paginasPdf || estado.book.spine.spineItems.length || 1;
+      estado.paginaActual = pagina;
+      const pct = Math.round((pagina / total) * 1000) / 10;
       $("relleno-progreso").style.width = pct + "%";
       $("paginacion").textContent =
-        "pag. " + paginaVis + " de " + totalVis + " - " + pct.toFixed(1) + "%";
+        "pag. " + pagina + " de " + total + " - " + pct.toFixed(1) + "%";
+      if (typeof pintarBadgePagina === "function") pintarBadgePagina(pagina);
       clearTimeout(guardado);
       guardado = setTimeout(() => {
         api(`/api/libros/${id}/progreso`, {
@@ -252,16 +223,13 @@ async function abrirLibro(id, titulo) {
 
 function moverPagina(delta) {
   animarPagina(delta > 0 ? "next" : "prev");
-  const b = estado.book, r = estado.rendition;
-  if (!r) return;
-  if (b && b.locations && b.locations.length() && estado.ubicacion) {
-    const idx = b.locations.locationFromCfi(estado.ubicacion) ?? 0;
-    const nuevo = Math.max(0, Math.min(b.locations.total - 1, idx + delta));
-    r.display(b.locations.cfiFromLocation(nuevo));
-  } else if (delta > 0) {
-    r.next();
-  } else {
-    r.prev();
+  const r = estado.rendition;
+  if (!r || !estado.book) return;
+  const total = estado.paginasPdf || estado.book.spine.spineItems.length || 1;
+  const actual = estado.paginaActual || 1;
+  const nuevo = Math.max(1, Math.min(total, actual + delta));
+  if (nuevo !== actual) {
+    r.display("p" + String(nuevo).padStart(4, "0") + ".xhtml");
   }
 }
 function siguiente() { moverPagina(+1); }
@@ -355,12 +323,33 @@ $("sel-animacion").addEventListener("change", (e) => {
   localStorage.setItem("blib.anim", estado.anim);
 });
 
+/* ---------------- badges de página (🔖 marcador / 📝 nota) ---------------- */
+function paginaDeCfi(cfi) {
+  const m = /\[p(\d{4})\]/.exec(cfi || "");
+  return m ? Number(m[1]) : null;
+}
+
+function pintarBadgePagina(pagina) {
+  const el = $("badge-pagina");
+  if (!el) return;
+  const hayMarca = (estado.marcadoresLibro || []).some((m) => paginaDeCfi(m.ubicacion) === pagina);
+  const hayNota = (estado.notasLibro || []).some((n) => paginaDeCfi(n.cfi) === pagina);
+  if (!hayMarca && !hayNota) {
+    el.classList.add("oculto");
+    return;
+  }
+  el.textContent = (hayMarca ? "🔖" : "") + (hayNota ? "📝" : "");
+  el.classList.remove("oculto");
+}
+
 /* ---------------- marcadores ---------------- */
 async function cargarMarcadores() {
   const ul = $("lista-marcadores");
   ul.innerHTML = "";
   try {
     const datos = await api(`/api/libros/${estado.libroId}/marcadores`);
+    estado.marcadoresLibro = datos.marcadores;
+    if (typeof pintarBadgePagina === "function") pintarBadgePagina(estado.paginaActual || 1);
     for (const m of datos.marcadores) {
       const li = document.createElement("li");
       const nom = document.createElement("span");

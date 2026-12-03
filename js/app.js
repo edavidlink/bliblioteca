@@ -158,6 +158,9 @@ async function abrirLibro(id, titulo) {
     const buf = await resp.arrayBuffer();
 
     estado.libroId = id;
+    const det = await api(`/api/libros/${id}`).catch(() => ({}));
+    estado.paginasPdf = det.paginas_pdf || 0;
+    estado.paginasSec = det.paginas_secciones || [];
     estado.book = ePub(buf);
     estado.rendition = estado.book.renderTo("zona-lector", {
       width: "100%", height: "100%", flow: "scrolled-doc", spread: "none",
@@ -175,20 +178,25 @@ async function abrirLibro(id, titulo) {
     estado.rendition.on("relocated", (loc) => {
       estado.ubicacion = loc.start.cfi;
       const b = estado.book;
-      let pct, idx = null, total = null;
-      if (b && b.locations && b.locations.length()) {
-        total = b.locations.total;
-        idx = b.locations.locationFromCfi(loc.start.cfi);
-        pct = Math.round((b.locations.percentageFromCfi(loc.start.cfi) || 0) * 1000) / 10;
-      } else if (b && b.spine && b.spine.spineItems.length) {
-        const i = b.spine.spineItems.findIndex((x) => x.href === loc.start.href);
-        pct = Math.round(((i >= 0 ? i : 0) / b.spine.spineItems.length) * 1000) / 10;
-      } else {
-        pct = Math.round((loc.start.percentage || 0) * 1000) / 10;
+      const totalPdf = estado.paginasPdf || 0;
+      const secs = estado.paginasSec || [];
+      let pagina = 1;
+      const m = /ch(\d+)/.exec(loc.start.href || "");
+      const sec = m ? secs[Number(m[1]) - 1] : null;
+      if (sec && totalPdf) {
+        const dentro = Math.min(1, Math.max(0, loc.start.percentage || 0));
+        pagina = sec.inicio + Math.round(dentro * Math.max(0, sec.fin - sec.inicio));
+      } else if (b && b.locations && b.locations.length() && totalPdf) {
+        pagina = 1 + Math.round((b.locations.percentageFromCfi(loc.start.cfi) || 0) * (totalPdf - 1));
+      } else if (totalPdf) {
+        pagina = 1 + Math.round((loc.start.percentage || 0) * (totalPdf - 1));
       }
+      const totalVis = Math.max(1, (totalPdf || 1) - 1);
+      const paginaVis = Math.min(totalVis, Math.max(1, pagina - 1));
+      const pct = Math.round((paginaVis / totalVis) * 1000) / 10;
       $("relleno-progreso").style.width = pct + "%";
       $("paginacion").textContent =
-        (idx !== null ? "pág. " + (idx + 1) + " de " + total : "") + " · " + pct.toFixed(0) + "%";
+        "pag. " + paginaVis + " de " + totalVis + " - " + pct.toFixed(1) + "%";
       clearTimeout(guardado);
       guardado = setTimeout(() => {
         api(`/api/libros/${id}/progreso`, {

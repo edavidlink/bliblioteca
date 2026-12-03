@@ -31,9 +31,12 @@ function aviso(texto) {
 }
 
 async function api(ruta, opciones = {}) {
+  const headers = { "Content-Type": "application/json" };
+  const token = localStorage.getItem("blib.token");
+  if (token) headers["Authorization"] = "Bearer " + token;
   const resp = await fetch(API + ruta, {
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
+    headers,
     ...opciones,
   });
   if (!resp.ok) {
@@ -49,16 +52,17 @@ $("form-login").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("error-login").textContent = "";
   try {
-    await api("/api/login", {
+    const datos = await api("/api/login", {
       method: "POST",
       body: JSON.stringify({
         usuario: $("inp-usuario").value.trim(),
         clave: $("inp-clave").value,
       }),
     });
+    if (datos.token) localStorage.setItem("blib.token", datos.token);
     $("inp-clave").value = "";
-    await cargarBiblioteca();
-    ver("biblioteca");
+    const ok = await cargarBiblioteca();
+    if (ok) ver("biblioteca");
   } catch (err) {
     $("error-login").textContent =
       err.status === 429 ? "Demasiados intentos. Espera unos minutos." :
@@ -69,6 +73,7 @@ $("form-login").addEventListener("submit", async (e) => {
 
 $("btn-salir").addEventListener("click", async () => {
   try { await api("/api/logout", { method: "POST" }); } catch (e) {}
+  localStorage.removeItem("blib.token");
   location.reload();
 });
 
@@ -95,9 +100,14 @@ async function cargarBiblioteca() {
       cont.appendChild(ficha);
     }
     if (!datos.libros.length) cont.innerHTML = "<p>Aún no hay libros.</p>";
+    return true;
   } catch (err) {
     $("cargando").textContent = "No se pudo cargar la biblioteca.";
-    if (err.status === 401) ver("login");
+    if (err.status === 401) {
+      localStorage.removeItem("blib.token");
+      ver("login");
+    }
+    return false;
   }
 }
 
@@ -107,7 +117,11 @@ async function abrirLibro(id, titulo) {
   $("titulo-libro").textContent = titulo || id;
   $("zona-lector").innerHTML = "";
   try {
-    const resp = await fetch(`${API}/api/libros/${id}/epub`, { credentials: "include" });
+    const token = localStorage.getItem("blib.token");
+    const resp = await fetch(`${API}/api/libros/${id}/epub`, {
+      credentials: "include",
+      headers: token ? { Authorization: "Bearer " + token } : {},
+    });
     if (!resp.ok) throw new Error("HTTP " + resp.status);
     const buf = await resp.arrayBuffer();
 
@@ -329,11 +343,6 @@ $("pest-marcadores").addEventListener("click", () => {
   $("inp-linea").value = estado.linea;
   $("sel-animacion").value = estado.anim;
   aplicarBrillo();
-  try {
-    await api("/api/libros");
-    await cargarBiblioteca();
-    ver("biblioteca");
-  } catch (err) {
-    ver("login");
-  }
+  const ok = await cargarBiblioteca();
+  ver(ok ? "biblioteca" : "login");
 })();

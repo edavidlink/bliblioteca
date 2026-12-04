@@ -1,5 +1,5 @@
 /* Bliblioteca — Service Worker: shell + descargas temporales offline */
-const CACHE = "bliblioteca-v4";
+const CACHE = "bliblioteca-v5";
 const SHELL = [
   "./",
   "./index.html",
@@ -28,40 +28,19 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
-  const url = new URL(req.url);
 
-  /* EPUBs y portadas (API con token): cache-first — aquí viven las descargas */
-  if (url.pathname.includes("/epub") || url.pathname.includes("/portada")) {
-    e.respondWith(
-      caches.open(CACHE).then(async (c) => {
-        const hit = await c.match(req.url);
-        if (hit) return hit.clone();
-        const r = await fetch(req);
-        if (r.ok) c.put(req.url, r.clone());
-        return r;
-      }).catch(() => caches.match(req.url))
-    );
-    return;
-  }
-
-  /* API (catálogo, progreso, notas…): network-first con respaldo offline */
-  if (url.pathname.startsWith("/api/")) {
-    e.respondWith(
-      fetch(req).then((r) => {
-        if (r.ok) caches.open(CACHE).then((c) => c.put(req, r.clone()));
-        return r;
-      }).catch(() => caches.match(req))
-    );
-    return;
-  }
-
-  /* Shell estático de la app: cache-first con actualización silenciosa */
-  if (url.origin === self.location.origin) {
-    e.respondWith(
-      caches.match(req).then((hit) => hit || fetch(req).then((r) => {
-        if (r.ok) caches.open(CACHE).then((c) => c.put(req, r.clone()));
-        return r;
-      }))
-    );
-  }
+  /* RED PRIMERO para todo: el código y los libros siempre frescos;
+     la caché solo resuelve cuando NO hay conexión (descargas offline).
+     (La estrategia anterior era cache-first y congelaba el JS viejo.) */
+  e.respondWith(
+    fetch(req).then((r) => {
+      if (r.ok) {
+        const copia = r.clone();
+        caches.open(CACHE).then((c) => c.put(req, copia)).catch(() => {});
+      }
+      return r;
+    }).catch(() =>
+      caches.match(req).then((hit) => hit || caches.match(req.url))
+    )
+  );
 });

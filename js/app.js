@@ -24,13 +24,14 @@ const FUENTES = {
 };
 
 /* ---------------- utilidades ---------------- */
+const VERSION_APP = "v4.2";
 function ver(nombre) {
   for (const v of ["login", "biblioteca", "lector"]) {
     $("vista-" + v).classList.toggle("oculto", v !== nombre);
   }
   $("barra-superior").classList.toggle("oculto", nombre === "login");
   $("btn-volver").style.display = nombre === "lector" ? "" : "none";
-  if (nombre !== "lector") $("titulo-libro").textContent = "📚 Bliblioteca";
+  if (nombre !== "lector") $("titulo-libro").textContent = "📚 Bliblioteca " + VERSION_APP;
 }
 
 let avisoTimer = null;
@@ -276,11 +277,6 @@ window.addEventListener("resize", () => {
     if (!estado.rendition) return;
     const zr = $("zona-lector").getBoundingClientRect();
     try { estado.rendition.resize(Math.round(zr.width), Math.round(zr.height)); } catch (e) {}
-    if (estado.paginaActual) {
-      estado.rendition
-        .display("p" + String(estado.paginaActual).padStart(4, "0") + ".xhtml")
-        .catch(() => {});
-    }
   }, 350);
 });
 

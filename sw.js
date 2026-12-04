@@ -1,5 +1,5 @@
 /* Bliblioteca — Service Worker: shell + descargas temporales offline */
-const CACHE = "bliblioteca-v5";
+const CACHE = "bliblioteca-v6";
 const SHELL = [
   "./",
   "./index.html",
@@ -28,19 +28,31 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
+  const url = new URL(req.url);
 
-  /* RED PRIMERO para todo: el código y los libros siempre frescos;
-     la caché solo resuelve cuando NO hay conexión (descargas offline).
-     (La estrategia anterior era cache-first y congelaba el JS viejo.) */
+  const guardar = (r) => {
+    if (r && r.ok) {
+      const copia = r.clone();
+      caches.open(CACHE).then((c) => c.put(req, copia)).catch(() => {});
+    }
+    return r;
+  };
+
+  /* CÓDIGO DE LA APP: red primero (los fixes llegan al instante) */
+  const esCodigo = /\.(html|js|css)$/.test(url.pathname) || url.pathname.endsWith("/");
+  if (esCodigo && url.origin === self.location.origin) {
+    e.respondWith(
+      fetch(req).then(guardar).catch(() => caches.match(req).then((h) => h || caches.match(req.url)))
+    );
+    return;
+  }
+
+  /* LIBROS Y VENDOR: servir caché al instante y refrescar en segundo plano
+     (rápido en móvil; la próxima apertura ya trae lo nuevo; offline sigue igual) */
   e.respondWith(
-    fetch(req).then((r) => {
-      if (r.ok) {
-        const copia = r.clone();
-        caches.open(CACHE).then((c) => c.put(req, copia)).catch(() => {});
-      }
-      return r;
-    }).catch(() =>
-      caches.match(req).then((hit) => hit || caches.match(req.url))
-    )
+    caches.match(req).then((hit) => {
+      const red = fetch(req).then(guardar).catch(() => hit);
+      return hit || red;
+    })
   );
 });

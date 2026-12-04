@@ -24,7 +24,7 @@ const FUENTES = {
 };
 
 /* ---------------- utilidades ---------------- */
-const VERSION_APP = "v4.2";
+const VERSION_APP = "v4.3";
 function ver(nombre) {
   for (const v of ["login", "biblioteca", "lector"]) {
     $("vista-" + v).classList.toggle("oculto", v !== nombre);
@@ -162,6 +162,14 @@ async function abrirLibro(id, titulo) {
     const det = await api(`/api/libros/${id}`).catch(() => ({}));
     estado.paginasPdf = det.paginas_pdf || 0;
     estado.paginasSec = det.paginas_secciones || [];
+    // páginas navegables: todas menos portadillas/editoriales (la numeración
+    // SIEMPRE es la del libro original)
+    const _salt = new Set(det.paginas_saltables || []);
+    const _total = estado.paginasPdf || estado.book.spine.spineItems.length || 1;
+    estado.paginasNav = [];
+    for (let i = 1; i <= _total; i++) {
+      if (i === 1 || !_salt.has(i)) estado.paginasNav.push(i);
+    }
     estado.book = ePub(buf);
     // IMPORTANTE: el contenedor debe tener tamaño ANTES de crear el lector,
     // si no epub.js lo construye con altura ~0 y nada se ve (bug de la tarjeta vacía)
@@ -245,9 +253,17 @@ function moverPagina(delta) {
   animarPagina(delta > 0 ? "next" : "prev");
   const r = estado.rendition;
   if (!r || !estado.book) return;
-  const total = estado.paginasPdf || estado.book.spine.spineItems.length || 1;
   const actual = estado.paginaActual || 1;
-  const nuevo = Math.max(1, Math.min(total, actual + delta));
+  const nav = (estado.paginasNav && estado.paginasNav.length) ? estado.paginasNav : null;
+  let nuevo;
+  if (nav) {
+    let pos = nav.indexOf(actual);
+    if (pos < 0) pos = Math.max(0, nav.filter((p) => p <= actual).length - 1);
+    nuevo = nav[Math.max(0, Math.min(nav.length - 1, pos + delta))];
+  } else {
+    const total = estado.paginasPdf || estado.book.spine.spineItems.length || 1;
+    nuevo = Math.max(1, Math.min(total, actual + delta));
+  }
   if (nuevo !== actual) {
     const href = "p" + String(nuevo).padStart(4, "0") + ".xhtml";
     r.display(href).catch(() => {

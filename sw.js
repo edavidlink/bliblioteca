@@ -3,14 +3,14 @@ const CACHE = "bliblioteca-v6";
 const SHELL = [
   "./",
   "./index.html",
-  "./css/estilos.css?v=4.2",
-  "./js/app.js?v=4.2",
-  "./js/fase3.js?v=4.2",
+  "./css/estilos.css?v=4.3",
+  "./js/app.js?v=4.3",
+  "./js/fase3.js?v=4.3",
   "./manifest.json",
   "./icono.svg",
   "./fonts/InterVariable.woff2",
-  "./vendor/epub.min.js?v=4.2",
-  "./vendor/jszip.min.js?v=4.2",
+  "./vendor/epub.min.js?v=4.3",
+  "./vendor/jszip.min.js?v=4.3",
 ];
 
 self.addEventListener("install", (e) => {

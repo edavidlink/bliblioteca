@@ -162,13 +162,19 @@ async function abrirLibro(id, titulo) {
     estado.paginasPdf = det.paginas_pdf || 0;
     estado.paginasSec = det.paginas_secciones || [];
     estado.book = ePub(buf);
+    // IMPORTANTE: el contenedor debe tener tamaño ANTES de crear el lector,
+    // si no epub.js lo construye con altura ~0 y nada se ve (bug de la tarjeta vacía)
+    aplicarFormato();
+    const zr = $("zona-lector").getBoundingClientRect();
     estado.rendition = estado.book.renderTo("zona-lector", {
-      width: "100%", height: "100%", flow: "scrolled-doc", spread: "none",
+      width: Math.round(zr.width) || 360,
+      height: Math.round(zr.height) || 640,
+      flow: "scrolled-doc",
+      spread: "none",
     });
 
     aplicarTema();
     aplicarTipografia();
-    aplicarFormato();
 
     const progreso = await api(`/api/libros/${id}/progreso`).catch(() => ({}));
     const totalPag = estado.paginasPdf || estado.book.spine.spineItems.length || 1;
@@ -262,6 +268,21 @@ function animarPagina(dir) {
     dir === "next" ? "anim-next" : "anim-prev"
   );
 }
+
+let _resizeT = null;
+window.addEventListener("resize", () => {
+  clearTimeout(_resizeT);
+  _resizeT = setTimeout(() => {
+    if (!estado.rendition) return;
+    const zr = $("zona-lector").getBoundingClientRect();
+    try { estado.rendition.resize(Math.round(zr.width), Math.round(zr.height)); } catch (e) {}
+    if (estado.paginaActual) {
+      estado.rendition
+        .display("p" + String(estado.paginaActual).padStart(4, "0") + ".xhtml")
+        .catch(() => {});
+    }
+  }, 350);
+});
 
 $("btn-sig").addEventListener("click", siguiente);
 $("btn-ant").addEventListener("click", anterior);

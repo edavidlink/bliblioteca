@@ -206,6 +206,7 @@ mark { background: #ffd54d; color: #000; border-radius: 3px; padding: 0 2px; }
 .lista-panel .borrar { color: #e06c75; border: none; background: none; cursor: pointer; font-size: 15px; }
 
 .ajuste { margin-bottom: 20px; }
+.version-app { font-size: 11px; opacity: .55; margin: 0 0 10px; }
 .ajuste label { display: block; font-size: 13px; opacity: .8; margin-bottom: 8px; }
 .ajuste input[type="text"], .ajuste input[type="password"] {
   width: 100%; padding: 10px 12px; margin-bottom: 8px; border-radius: 10px;
